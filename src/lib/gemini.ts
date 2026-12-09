@@ -4,7 +4,7 @@
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 
 // `gemini-flash-latest` always points at Google's current Flash model.
-// Override with GEMINI_MODEL; if a model 404s we fall back down this list. When one is overloaded (429/503) a retry tries the next.
+// Override with GEMINI_MODEL; if a model 404s we fall back down this list. Any failed call (overload, timeout, bad JSON) is retried on the next model.
 const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest"].filter(Boolean))] as string[];
 let activeModel = 0;
 export const geminiModel = () => MODELS[activeModel];
@@ -50,13 +50,13 @@ export async function geminiJSON<T>(opts: {
 
   let lastErr: unknown;
   let model = activeModel;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < MODELS.length + 1; attempt++) {
     try {
       const res = await fetch(`${API}/${MODELS[model]}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(body),
-        signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000),
+        signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(45_000)]) : AbortSignal.timeout(45_000),
       });
       if (!res.ok) {
         const text = await res.text();
@@ -65,8 +65,6 @@ export async function geminiJSON<T>(opts: {
           attempt--;
           continue;
         }
-        // Overloaded or rate-limited: the next retry uses another model.
-        if ((res.status === 429 || res.status === 503) && MODELS.length > 1) model = (model + 1) % MODELS.length;
         // 4xx other than rate limits will not get better on retry
         if (res.status !== 429 && res.status < 500)
           throw new GeminiError(`Gemini ${res.status}: ${text.slice(0, 300)}`);
@@ -77,10 +75,14 @@ export async function geminiJSON<T>(opts: {
         ?.map((p: { text?: string }) => p.text ?? "")
         .join("");
       if (!text) throw new Error("Gemini returned no content");
-      return JSON.parse(stripFences(text)) as T;
+      const out = JSON.parse(stripFences(text)) as T;
+      activeModel = model; // stick with a model that answers
+      return out;
     } catch (e) {
       lastErr = e;
       if (e instanceof GeminiError || opts.signal?.aborted) throw e;
+      // Overloaded, rate-limited, timed out or bad JSON: retry on the next model.
+      model = (model + 1) % MODELS.length;
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }
