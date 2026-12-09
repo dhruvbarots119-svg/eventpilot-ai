@@ -4,8 +4,8 @@
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 
 // `gemini-flash-latest` always points at Google's current Flash model.
-// Override with GEMINI_MODEL; if a model 404s we fall back down this list.
-const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean))] as string[];
+// Override with GEMINI_MODEL; if a model 404s we fall back down this list. When one is overloaded (429/503) a retry tries the next.
+const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest"].filter(Boolean))] as string[];
 let activeModel = 0;
 export const geminiModel = () => MODELS[activeModel];
 
@@ -49,9 +49,10 @@ export async function geminiJSON<T>(opts: {
   };
 
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  let model = activeModel;
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const res = await fetch(`${API}/${MODELS[activeModel]}:generateContent`, {
+      const res = await fetch(`${API}/${MODELS[model]}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(body),
@@ -59,11 +60,13 @@ export async function geminiJSON<T>(opts: {
       });
       if (!res.ok) {
         const text = await res.text();
-        if (res.status === 404 && activeModel < MODELS.length - 1) {
-          activeModel++;
+        if (res.status === 404 && model < MODELS.length - 1) {
+          activeModel = ++model;
           attempt--;
           continue;
         }
+        // Overloaded or rate-limited: the next retry uses another model.
+        if ((res.status === 429 || res.status === 503) && MODELS.length > 1) model = (model + 1) % MODELS.length;
         // 4xx other than rate limits will not get better on retry
         if (res.status !== 429 && res.status < 500)
           throw new GeminiError(`Gemini ${res.status}: ${text.slice(0, 300)}`);

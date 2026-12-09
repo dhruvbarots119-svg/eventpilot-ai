@@ -142,7 +142,7 @@ npm run build
 | Name | Required | Description |
 |---|---|---|
 | `GEMINI_API_KEY` | for live AI | Google Gemini API key. If it isn't set, the app runs in demo mode. |
-| `GEMINI_MODEL` | no | Model id. Defaults to `gemini-flash-latest`, with a fallback to `gemini-2.5-flash` if that model is not found. |
+| `GEMINI_MODEL` | no | Model id. Defaults to `gemini-flash-latest`, then `gemini-3.5-flash` and `gemini-flash-lite-latest` if a model is missing or overloaded. |
 | `RATE_LIMIT_PER_10_MIN` | no | Plan + refine requests allowed per IP every 10 minutes. Defaults to 10 with a key, 60 in demo mode. In-memory, so it is per server instance. |
 | `DEMO_DELAY_MS` | no | Delay per demo-agent step, so the timeline is watchable. Defaults to 900. |
 
