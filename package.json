@@ -1,6 +1,18 @@
 {
   "name": "eventpilot-ai",
   "version": "0.1.0",
+  "description": "EventPilot AI: three Gemini agents (Mastermind, Workhorse, Devil's Advocate) plan an Indian event's schedule, ₹ budget and checklist, and check each other's work.",
+  "keywords": [
+    "event-planning",
+    "gemini",
+    "google-ai",
+    "multi-agent",
+    "nextjs",
+    "india",
+    "budget",
+    "promptwars"
+  ],
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,7 +21,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "jspdf": "^4.2.1",
