@@ -5,7 +5,7 @@ const API = "https://generativelanguage.googleapis.com/v1beta/models";
 
 // `gemini-flash-latest` always points at Google's current Flash model.
 // Override with GEMINI_MODEL; if a model 404s we fall back down this list. Any failed call (overload, timeout, bad JSON) is retried on the next model.
-const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest"].filter(Boolean))] as string[];
+const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-3.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"].filter(Boolean))] as string[];
 let activeModel = 0;
 export const geminiModel = () => MODELS[activeModel];
 

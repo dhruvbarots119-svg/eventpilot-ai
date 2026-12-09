@@ -86,6 +86,7 @@ function friendly(e: unknown) {
   const msg = e instanceof Error ? e.message : String(e);
   if (/Gemini 4(01|03)/.test(msg)) return "The Gemini API key was rejected. Check GEMINI_API_KEY in your deployment settings.";
   if (/Gemini 429/.test(msg)) return "Gemini rate limit reached. Please wait a minute and try again.";
+  if (/Gemini (503|500)/.test(msg)) return "Gemini is overloaded right now (all models busy). Please try again in a minute.";
   if (/timeout|aborted/i.test(msg)) return "The AI took too long to respond. Please try again.";
   return msg || "Something went wrong.";
 }
