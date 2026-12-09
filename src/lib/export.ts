@@ -103,3 +103,18 @@ export function download(filename: string, content: string, mime: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// ---------- Google Calendar ----------
+
+/** "Add to Google Calendar" link for one schedule block (floating local time, like the .ics export). */
+export function googleCalendarUrl(e: Pick<SavedEvent, "name" | "input">, s: { date: string; start: string; end: string; title: string; owner?: string; notes?: string }): string {
+  const t = (d: string, hm: string) => `${d.replace(/-/g, "")}T${hm.replace(":", "")}00`;
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `${s.title} · ${e.name}`,
+    dates: `${t(s.date, s.start)}/${t(s.date, s.end)}`,
+    details: [s.owner && `Owner: ${s.owner}`, s.notes, "Planned with EventPilot AI"].filter(Boolean).join("\n"),
+  });
+  if (e.input.city) params.set("location", e.input.city);
+  return `https://calendar.google.com/calendar/render?${params}`;
+}

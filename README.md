@@ -35,8 +35,38 @@ Describe your event (type, date, ₹ budget, guests, plus optional city, timing,
 **Quality**
 - Light / dark / system theme, keyboard-accessible menus and dialogs, reduced-motion support, mobile layouts
 - Input validation with zod on the server, per-IP rate limiting, and the model call is cancelled when the browser disconnects
-- Unit tests (Vitest) for the code checks, repair, demo pipeline, exports, share links and validation; GitHub Actions CI runs lint, typecheck, tests and build
+- 30 Vitest tests: code checks, repair, the agent loop catching and fixing a broken plan, refinement, API validation and rate limiting, exports, Google Calendar links, share links, and a Testing Library test of the form's labels and errors; GitHub Actions CI runs lint, typecheck, tests and build
 - **Demo mode** when no API key is set: rule-based stand-ins for the agents, so everything works offline
+
+## The problem
+
+Planning an event means juggling a schedule, a budget and a task list, and mistakes are easy to miss: a budget that doesn't add up, a deadline that has already passed, no parking for 200 guests. EventPilot AI has three agents split the work and check each other, with deterministic code checks underneath for the rules that must never be wrong.
+
+## Google services used
+
+| Service | Where |
+|---|---|
+| **Gemini API** | All three agents (Mastermind, Workhorse, Devil's Advocate) use Gemini with structured JSON output (`responseSchema`), with automatic fallback across Gemini models when one is overloaded (`src/lib/gemini.ts`) |
+| **Google Calendar** | "Add to Google Calendar" link on every schedule block (`googleCalendarUrl` in `src/lib/export.ts`) |
+| **Calendar (.ics)** | Whole-plan calendar file that imports into Google Calendar |
+| **Google Fonts** | Geist and Geist Mono via `next/font/google`, self-hosted at build time |
+
+## Security
+
+- The Gemini key is read only on the server (`src/lib/gemini.ts`, `src/lib/server/*` import `server-only`) and is never sent to the browser; only `.env.example` is committed.
+- Every API input is validated with zod, with length limits on all text (`src/lib/schema.ts`).
+- Per-IP rate limiting on `/api/plan` and `/api/refine`.
+- Model output is rendered as plain React text, never as HTML; CSV export guards against spreadsheet formula injection.
+- Security headers on every response: Content-Security-Policy, X-Frame-Options `DENY`, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS (`next.config.ts`).
+- `npm audit`: 0 vulnerabilities.
+
+## Accessibility
+
+- Semantic landmarks, `lang="en-IN"`, every input labelled, errors linked to fields.
+- The agent timeline is an `aria-live="polite"` region, so screen readers hear each step.
+- Full keyboard use: menus, dialogs (focus trap, Escape), tabs; visible focus rings.
+- Budget chart has a full text legend with amounts and percentages, plus an editable table.
+- Light/dark themes with AA contrast; `prefers-reduced-motion` respected.
 
 ## How it works
 
@@ -187,4 +217,8 @@ tests/                        # Vitest
 
 ## Tech
 
-Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · Gemini API (structured JSON output) · zod · jsPDF · lz-string · Vitest · GitHub Actions · Vercel
+Next.js 16 (App Router, Cache Components) · Gemini API · Google Calendar · Google Fonts · React 19 · TypeScript · Tailwind CSS 4 · Gemini API (structured JSON output) · zod · jsPDF · lz-string · Vitest · GitHub Actions · Vercel
+
+## License
+
+MIT, see [LICENSE](LICENSE).

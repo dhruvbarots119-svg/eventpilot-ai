@@ -51,3 +51,16 @@ describe("share links", () => {
     expect(decodeShare("")).toBeNull();
   });
 });
+
+describe("Google Calendar link", () => {
+  it("builds a template URL with dates, title and location", async () => {
+    const { googleCalendarUrl } = await import("@/lib/export");
+    const ev = savedEvent();
+    const u = new URL(googleCalendarUrl(ev, ev.plan.schedule[2]));
+    expect(u.origin + u.pathname).toBe("https://calendar.google.com/calendar/render");
+    expect(u.searchParams.get("action")).toBe("TEMPLATE");
+    expect(u.searchParams.get("dates")).toBe("20270124T180000/20270124T220000");
+    expect(u.searchParams.get("text")).toContain("Ceremony and dinner");
+    expect(u.searchParams.get("location")).toBe("Jaipur");
+  });
+});

@@ -1,8 +1,9 @@
 "use client";
 
-import { CalendarDays, ChartGantt, Check, List, Pencil, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChartGantt, Check, List, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { diffDays, formatDate, isDate, isTime, toMinutes } from "@/lib/dates";
+import { googleCalendarUrl } from "@/lib/export";
 import { uid } from "@/lib/plan";
 import type { SavedEvent, ScheduleBlock } from "@/lib/types";
 import { Badge, Button, Card, CardHeader, cx, EmptyState, IconButton, Input, Segmented } from "../ui";
@@ -93,6 +94,16 @@ export function ScheduleTab({ ev, update }: { ev: SavedEvent; update: Update }) 
                         </div>
                         <span className="hidden truncate pt-0.5 text-[13px] text-muted sm:block">{b.owner}</span>
                         <div className="flex opacity-70 transition group-hover:opacity-100">
+                          <a
+                            href={googleCalendarUrl(ev, b)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Add ${b.title} to Google Calendar (opens in a new tab)`}
+                            title="Add to Google Calendar"
+                            className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5" />
+                          </a>
                           <IconButton label={`Edit ${b.title}`} onClick={() => { setEditing(b.id!); setAdding(false); }}>
                             <Pencil className="h-3.5 w-3.5" />
                           </IconButton>
