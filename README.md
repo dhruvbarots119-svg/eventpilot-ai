@@ -4,7 +4,7 @@
 
 Enter an event type, date, budget (₹) and guest count. Three Gemini-powered agents plan it, build it, and hunt for mistakes, with deterministic code checks underneath so the budget always adds up and no date is ever in the past.
 
-**Live demo:** https://eventpilot-ai.vercel.app
+**Live demo:** https://eventpilot-ai-sandy.vercel.app
 
 ![EventPilot AI: form, live agent timeline and final plan](docs/screenshots/03-full-result.png)
 
