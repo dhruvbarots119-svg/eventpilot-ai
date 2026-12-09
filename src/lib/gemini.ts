@@ -33,6 +33,7 @@ export async function geminiJSON<T>(opts: {
   prompt: string;
   schema: GSchema;
   temperature?: number;
+  signal?: AbortSignal;
 }): Promise<T> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new GeminiError("GEMINI_API_KEY is not set");
@@ -54,7 +55,7 @@ export async function geminiJSON<T>(opts: {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(60_000),
+        signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000),
       });
       if (!res.ok) {
         const text = await res.text();
@@ -76,7 +77,7 @@ export async function geminiJSON<T>(opts: {
       return JSON.parse(stripFences(text)) as T;
     } catch (e) {
       lastErr = e;
-      if (e instanceof GeminiError) throw e;
+      if (e instanceof GeminiError || opts.signal?.aborted) throw e;
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }

@@ -1,24 +1,42 @@
 # EventPilot AI ✈️
 
-**Plan any event with three AI agents that check each other's work.**
+**Plan any event with three AI agents that check each other's work, then keep refining it in a real planning workspace.**
 
-Enter an event type, date, budget (₹) and guest count. Three Gemini-powered agents plan it, build it, and hunt for mistakes, with deterministic code checks underneath so the budget always adds up and no date is ever in the past.
+Describe your event (type, date, ₹ budget, guests, plus optional city, timing, venue, food and priorities). Three Gemini-powered agents plan it, build it and hunt for mistakes, with deterministic code checks underneath so the budget always adds up to the rupee and no date is ever in the past. The plan is saved to a workspace where you can edit everything, ask the agents for changes in plain English, and export it.
 
 **Live demo:** https://eventpilot-ai-sandy.vercel.app
 
-![EventPilot AI: form, live agent timeline and final plan](docs/screenshots/03-full-result.png)
+![Event workspace overview](docs/screenshots/03-overview.png)
 
 ---
 
 ## Features
 
-- **3-agent pipeline** (Mastermind → Workhorse → Devil's Advocate) running in sequence in one streaming API route
-- **Live agent timeline**: each agent's step appears as it happens, including every issue Devil's Advocate caught, the fix Workhorse made, and whether the fix was verified
-- **Code checks** for budget sum, date ranges, time overlaps and guest-count items, plus a deterministic repair step as a final safety net
-- **Final plan**: schedule table, budget bar chart in ₹, checklist with checkboxes (saved in your browser)
-- **Download as PDF**: schedule, budget with bars, checklist with tick state, and the issues log
-- Clean, mobile-friendly UI (Next.js App Router + Tailwind CSS)
-- **Demo mode** when no API key is set: a rule-based offline stand-in for the agents, so the UI still works
+**Planning**
+- **3-agent pipeline** (Mastermind → Workhorse → Devil's Advocate) streaming live from one API route, with at most 2 revision rounds
+- **Live agent timeline** showing every issue caught, who caught it (code check or Devil's Advocate), the fix, and whether the fix was verified
+- **Rich brief**: city, guest arrival time (anchors the event-day run of show), indoor/outdoor, veg / non-veg / Jain food, priorities that get a larger budget share, and free-text notes
+- **Presets** for a wedding, a corporate offsite and a kid's birthday
+
+**Workspace** (one per saved event)
+- **Overview**: countdown, budget per guest, checklist progress, budget donut, next 5 tasks, event-day run of show, logistics estimates (tables, chairs, servings, water, staff, restrooms, parking, security, tent area) and Mastermind's brief
+- **Schedule**: list grouped by day with inline add / edit / delete, plus a **run-of-show** Gantt chart for the event day and lead-up milestones
+- **Budget**: edit any line; an over / under banner offers "take from Contingency" or a proportional rebalance that keeps the total exact
+- **Checklist**: open / done / all, priority filter, search, groups for overdue / next 7 days / later, inline editing
+- **Plan health**: the same code checks re-run on every edit, with one-click **auto-fix**
+- **Refine with AI**: type a change ("move ₹50,000 from decor to food", "make it eco-friendly"); Workhorse revises it and Devil's Advocate + code checks review it again. Ticked tasks carry over
+- **Agent log**: the original run and every refinement, step by step
+
+**Sharing and export**
+- **PDF** report, **CSV** (schedule, budget, checklist), **calendar (.ics)** with schedule blocks and open tasks, and print styles
+- **Share links**: the whole plan is compressed into the URL hash (nothing is stored on a server); the recipient sees a read-only view and can save a copy
+- **My events** dashboard with search, sort, progress and overdue counts; duplicate and delete with undo
+
+**Quality**
+- Light / dark / system theme, keyboard-accessible menus and dialogs, reduced-motion support, mobile layouts
+- Input validation with zod on the server, per-IP rate limiting, and the model call is cancelled when the browser disconnects
+- Unit tests (Vitest) for the code checks, repair, demo pipeline, exports, share links and validation; GitHub Actions CI runs lint, typecheck, tests and build
+- **Demo mode** when no API key is set: rule-based stand-ins for the agents, so everything works offline
 
 ## How it works
 
@@ -56,6 +74,8 @@ flowchart TD
 
 Each step streams to the browser as newline-delimited JSON, so the timeline updates live.
 
+**Refine with AI** (`POST /api/refine`) reuses the same loop: your request becomes issue `USER-1`, Workhorse applies it to the current plan, and the review rounds then verify both your change and every rule. A request the agents can't satisfy is marked *unresolved* rather than silently dropped.
+
 ### Code checks (`src/lib/checks.ts`)
 
 | Check | Rule |
@@ -66,19 +86,37 @@ Each step streams to the browser as newline-delimited JSON, so the timeline upda
 | Timings | `end > start`; no overlapping blocks on the same day |
 | Checklist dates | every due date is from today to the event date |
 | Guest-count items | venue + food always; invitations ≥ 10 guests; seating ≥ 30; parking/transport ≥ 100; security & first aid ≥ 150 |
-| Input | the event date can't be in the past (checked in the form and again on the server) |
+| Weather backup | outdoor events need a tent / canopy / rain plan on the checklist |
+| Food preference | warns if a veg or Jain event mentions meat, fish or eggs ("no chicken" is ignored) |
+| Input | the event date can't be in the past or more than 2 years out (checked in the form and again on the server) |
 
 ## Screenshots
 
-> These screenshots were taken in **demo mode** (no API key), where the agents are rule-based stand-ins. With `GEMINI_API_KEY` set, the same UI shows Gemini's output.
+> Taken in **demo mode** (no API key), where the agents are rule-based stand-ins. With `GEMINI_API_KEY` set, the same UI shows Gemini's output.
 
-| Agent timeline: issues caught & fixed | Budget chart |
+| New plan | Agents running |
 |---|---|
-| ![Timeline](docs/screenshots/04-timeline.png) | ![Budget](docs/screenshots/05-budget.png) |
+| ![New plan form](docs/screenshots/01-new-plan.png) | ![Agents running](docs/screenshots/02-agents-running.png) |
 
-| Form | Agents running | Mobile |
-|---|---|---|
-| ![Form](docs/screenshots/01-form.png) | ![Running](docs/screenshots/02-agents-running.png) | ![Mobile](docs/screenshots/07-mobile-result.png) |
+| Run of show | Budget editing with live checks |
+|---|---|
+| ![Run of show](docs/screenshots/05-run-of-show.png) | ![Budget editing](docs/screenshots/06-budget-edit.png) |
+
+| Refine with AI | Agent log |
+|---|---|
+| ![Refine with AI](docs/screenshots/08-refine.png) | ![Agent log](docs/screenshots/09-agent-log.png) |
+
+| Schedule | Checklist |
+|---|---|
+| ![Schedule](docs/screenshots/04-schedule.png) | ![Checklist](docs/screenshots/07-checklist.png) |
+
+| My events | Dark mode |
+|---|---|
+| ![My events](docs/screenshots/10-dashboard.png) | ![Dark mode](docs/screenshots/11-dark.png) |
+
+| Mobile form | Mobile workspace |
+|---|---|
+| <img src="docs/screenshots/12-mobile-form.png" width="280" alt="Mobile form"> | <img src="docs/screenshots/13-mobile-workspace.png" width="280" alt="Mobile workspace"> |
 
 ## Run locally
 
@@ -92,40 +130,61 @@ npm run dev
 
 Open http://localhost:3000. Get a free Gemini API key at https://aistudio.google.com/apikey.
 
+```bash
+npm test            # unit tests
+npm run lint
+npm run typecheck
+npm run build
+```
+
 ### Environment variables
 
 | Name | Required | Description |
 |---|---|---|
 | `GEMINI_API_KEY` | for live AI | Google Gemini API key. If it isn't set, the app runs in demo mode. |
 | `GEMINI_MODEL` | no | Model id. Defaults to `gemini-flash-latest`, with a fallback to `gemini-2.5-flash` if that model is not found. |
+| `RATE_LIMIT_PER_10_MIN` | no | Plan + refine requests allowed per IP every 10 minutes. Defaults to 10 with a key, 60 in demo mode. In-memory, so it is per server instance. |
+| `DEMO_DELAY_MS` | no | Delay per demo-agent step, so the timeline is watchable. Defaults to 900. |
 
 ## Deploy on Vercel
 
 1. Import the repo on [vercel.com/new](https://vercel.com/new); the framework is detected as Next.js.
 2. Add `GEMINI_API_KEY` under **Settings → Environment Variables**, then redeploy.
 
-The API route sets `maxDuration = 300` because a full run makes up to 7 model calls.
+The API routes set `maxDuration = 300` because a full run makes up to 7 model calls.
+
+**Data and privacy:** saved events live in your browser's localStorage. The server only sees the details of a plan while it is being generated or refined, and stores nothing.
 
 ## Project structure
 
 ```
 src/
   app/
-    page.tsx              # shell (header/footer)
-    api/plan/route.ts     # validates input, runs the pipeline, streams NDJSON
+    page.tsx                  # new plan
+    events/page.tsx           # My events dashboard
+    event/[id]/page.tsx       # event workspace
+    share/page.tsx            # read-only shared plan
+    api/plan/route.ts         # validate → rate-limit → run pipeline → stream NDJSON
+    api/refine/route.ts       # same loop, starting from an existing plan + your request
   components/
-    Planner.tsx           # form, stream reader, results layout
-    Timeline.tsx          # live agent timeline with issues + fixes
-    Results.tsx           # schedule table, budget chart, checklist
+    NewPlan.tsx               # form, presets, live run
+    Timeline.tsx              # agent timeline with issues + fixes
+    workspace/                # Overview, Schedule, Budget, Checklist, Agent log, Refine sheet
+    EventsDashboard.tsx, SharedPlan.tsx
+    ui.tsx, overlays.tsx      # design-system primitives, toasts, menus, dialogs
   lib/
-    pipeline.ts           # Mastermind → Workhorse → Devil's Advocate loop (max 2 revisions)
-    agents.ts             # Gemini prompts + JSON response schemas for the 3 agents
-    gemini.ts             # Gemini REST client (structured output, retries, model fallback)
-    checks.ts             # deterministic code checks + repair
-    demo.ts               # offline rule-based agents (demo mode)
-    pdf.ts                # jsPDF export
+    pipeline.ts               # Mastermind → Workhorse → Devil's Advocate loop (max 2 revisions)
+    agents.ts, gemini.ts      # prompts, JSON schemas, Gemini REST client with retries + model fallback
+    checks.ts                 # deterministic code checks + repair
+    schema.ts                 # zod validation for API input
+    server/run-stream.ts      # streaming, rate limiting, abort handling
+    demo.ts                   # offline rule-based agents
+    store.ts, share.ts        # localStorage store, share links
+    export.ts, pdf.ts         # CSV, ICS, PDF
+    logistics.ts              # guest-count rules of thumb
+tests/                        # Vitest
 ```
 
 ## Tech
 
-Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Gemini API (structured JSON output) · jsPDF + jspdf-autotable · Vercel
+Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · Gemini API (structured JSON output) · zod · jsPDF · lz-string · Vitest · GitHub Actions · Vercel

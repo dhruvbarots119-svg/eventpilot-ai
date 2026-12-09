@@ -15,6 +15,8 @@ export interface Agents {
 
 // ---------- Shared prompt context ----------
 
+const FOOD_LABEL = { veg: "pure vegetarian (no meat, fish or eggs)", "non-veg": "non-vegetarian menu allowed", mixed: "mixed veg and non-veg", jain: "Jain (vegetarian, no onion, garlic or root vegetables)" } as const;
+
 function context(input: EventInput) {
   const reqs = GUEST_REQUIREMENTS.filter((r) => input.guests >= r.minGuests).map((r) => r.label);
   return [
@@ -23,9 +25,16 @@ function context(input: EventInput) {
     `Event date: ${input.eventDate} (${daysUntil(input)} days from today)`,
     `Total budget: ₹${input.budget.toLocaleString("en-IN")} (Indian Rupees, whole rupees)`,
     `Number of guests: ${input.guests}`,
-    `Location context: India (use Indian vendors, customs and prices in ₹).`,
+    `City: ${input.city || "not specified"}, India (use local vendors, customs and prices in ₹).`,
+    input.startTime ? `Guests arrive at ${input.startTime} on the event day; build the run of show around that.` : "",
+    input.venueSetting && input.venueSetting !== "either" ? `Venue setting: ${input.venueSetting}${input.venueSetting === "outdoor" ? " (needs a weather backup)" : ""}.` : "",
+    input.foodPref ? `Food preference: ${FOOD_LABEL[input.foodPref]}.` : "",
+    input.priorities?.length ? `Client priorities (give these a larger share of the budget): ${input.priorities.join(", ")}.` : "",
+    input.notes ? `Client notes: """${input.notes.replace(/"""/g, "'")}"""` : "",
     `Must-have items for this guest count: ${reqs.join(", ")}.`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 const RULES = `HARD RULES (a code validator will reject the plan if any is broken):
@@ -34,6 +43,11 @@ const RULES = `HARD RULES (a code validator will reject the plan if any is broke
   Dates must be between today and the event date inclusive, and the event date must contain the event-day run of show.
 - Checklist: due dates YYYY-MM-DD between today and the event date inclusive. Cover every must-have item for the guest count.
 - Be realistic about lead times: if there are few days left, compress tasks instead of using past dates.`;
+
+function list(title: string, items: Issue[]) {
+  if (!items.length) return "";
+  return `${title}\n${items.map((i) => `- [${i.id}] (${i.area}${i.source === "user" ? "" : `, ${i.severity}`}) ${i.message}${i.suggestion ? ` Suggestion: ${i.suggestion}` : ""}`).join("\n")}\n`;
+}
 
 // ---------- Schemas ----------
 
@@ -138,7 +152,8 @@ const reviewSchema: GSchema = {
 
 // ---------- Gemini-backed agents ----------
 
-export const geminiAgents: Agents = {
+export function geminiAgents(signal?: AbortSignal): Agents {
+  return {
   async mastermind(input) {
     const brief = await geminiJSON<Brief>({
       system:
@@ -151,6 +166,7 @@ Each task's "part" is one of schedule | budget | checklist. Give specific instru
 List any assumptions you make.`,
       schema: briefSchema,
       temperature: 0.5,
+      signal,
     });
     return {
       summary: String(brief.summary ?? ""),
@@ -175,8 +191,9 @@ ${RULES}
 You previously produced this plan:
 ${JSON.stringify(prev)}
 
-The Devil's Advocate and the code validator found these issues. Fix EVERY one of them and keep everything else that was fine:
-${issues!.map((i) => `- [${i.id}] (${i.area}, ${i.severity}) ${i.message} Suggestion: ${i.suggestion ?? "-"}`).join("\n")}
+${list("The client asked for these changes. Apply each one fully, within the hard rules (the total budget stays fixed):", issues!.filter((i) => i.source === "user"))}
+${list("The Devil's Advocate and the code validator found these issues. Fix EVERY one of them:", issues!.filter((i) => i.source !== "user"))}
+Keep everything else that was fine.
 
 Return the full corrected plan. In "fixes", add one entry per issue id above describing exactly what you changed.`
       : `${context(input)}
@@ -195,6 +212,7 @@ Produce the full plan: 8-20 schedule blocks (milestones before the event plus a 
       prompt,
       schema: planSchema,
       temperature: 0.3,
+      signal,
     });
     return {
       plan: normalizePlan(out),
@@ -220,11 +238,12 @@ The budget lines currently sum to ₹${sum.toLocaleString("en-IN")}.
 The automated code validator already reported these (do NOT repeat them):
 ${codeFindings.length ? codeFindings.map((f) => `- ${f.message}`).join("\n") : "- nothing"}
 
-${prior.length ? `Issues you raised in earlier rounds (check whether each is now fixed; put the ids of those still NOT fixed in unresolvedIds):\n${prior.map((i) => `- [${i.id}] ${i.message}`).join("\n")}` : "There are no earlier issues; unresolvedIds must be empty."}
+${prior.length ? `Earlier issues and client change requests (check whether each is now fixed / fully applied; put the ids of those still NOT done in unresolvedIds):\n${prior.map((i) => `- [${i.id}] ${i.message}`).join("\n")}` : "There are no earlier issues; unresolvedIds must be empty."}
 
 Return at most 5 NEW issues.`,
       schema: reviewSchema,
       temperature: 0.2,
+      signal,
     });
     const priorIds = new Set(prior.map((p) => p.id));
     return {
@@ -238,3 +257,4 @@ Return at most 5 NEW issues.`,
     };
   },
 };
+}

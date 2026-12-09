@@ -33,6 +33,12 @@ export const GUEST_REQUIREMENTS: {
   { key: "safety", label: "security & first aid", minGuests: 150, pattern: /security|first[ -]?aid|medical|safety|crowd/i, task: "Book security staff and a first-aid kit / medic", category: "Safety", leadDays: 7 },
 ];
 
+export const WEATHER_RE = /weather|rain|tent|canopy|shamiana|backup|umbrella/i;
+const NONVEG_RE = /\b(chicken|mutton|fish|prawns?|eggs?|meat|non[- ]?veg|seafood)\b/i;
+const NV = "(?:chicken|mutton|fish|prawns?|eggs?|meat|non[- ]?veg|seafood)";
+// "no chicken or mutton", "without eggs, fish", "egg-free": negated mentions don't count.
+const NEGATED_RE = new RegExp(`\\b(?:no|without|zero|avoid|excluding|exclude)\\s+${NV}(?:\\s*(?:,|/|or|and|nor)\\s*${NV})*\\b|\\b${NV}[- ]?free\\b`, "gi");
+
 function listDates(items: string[], max = 4) {
   const shown = items.slice(0, max).join(", ");
   return items.length > max ? `${shown} +${items.length - max} more` : shown;
@@ -130,6 +136,16 @@ export function runCodeChecks(plan: Plan, input: EventInput): Finding[] {
       out.push({ key: "checklist-after", area: "checklist", severity: "error", message: `${after.length} checklist item(s) are due after the event: ${listDates(after.map((c) => `${c.task} (${c.due})`))}.`, suggestion: "Every task must be due on or before the event date." });
   }
 
+  if (input.venueSetting === "outdoor" && !WEATHER_RE.test(plan.checklist.map((c) => c.task).join(" | ")))
+    out.push({ key: "checklist-weather", area: "checklist", severity: "error", message: "Outdoor venue but no weather backup (tent / canopy / rain plan) on the checklist.", suggestion: "Add a task to book a tent or canopy and agree a rain plan with the venue." });
+
+  if (input.foodPref === "veg" || input.foodPref === "jain") {
+    const all = [...plan.checklist.map((c) => c.task), ...plan.budget.map((b) => `${b.category} ${b.notes}`), ...plan.schedule.map((s) => `${s.title} ${s.notes}`)];
+    const hits = all.filter((t) => NONVEG_RE.test(t.replace(NEGATED_RE, "")));
+    if (hits.length)
+      out.push({ key: "food-pref", area: "budget", severity: "warning", message: `The event is ${input.foodPref === "jain" ? "Jain" : "vegetarian"} but the plan mentions non-veg items: ${listDates(hits, 2)}.`, suggestion: "Replace them with vegetarian options." });
+  }
+
   const text = plan.checklist.map((c) => `${c.task} ${c.category}`).join(" | ");
   const missing = GUEST_REQUIREMENTS.filter((r) => guests >= r.minGuests && !r.pattern.test(text));
   if (missing.length)
@@ -217,6 +233,10 @@ export function repairPlan(plan: Plan, input: EventInput): { plan: Plan; fixes: 
       p.checklist.push(item);
       added.push(r.task);
     }
+  }
+  if (input.venueSetting === "outdoor" && !WEATHER_RE.test(p.checklist.map((c) => c.task).join(" | "))) {
+    p.checklist.push({ task: "Book a tent / canopy and agree a rain backup plan with the venue", category: "Venue", priority: "high", due: clampDate(addDays(eventDate, -10), today, eventDate) });
+    fixes["checklist-weather"] = "Added a tent / canopy rain-backup task.";
   }
   if (added.length) fixes["checklist-guest-items"] = `Added: ${added.join("; ")}.`;
   p.checklist.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
